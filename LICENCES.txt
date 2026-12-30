@@ -1,0 +1,20 @@
+Chinese Reader includes work by others:
+
+CC-CEDICT - community maintained Chinese-English dictionary, published by MDBG, CC BY-SA 4.0
+https://www.mdbg.net/chinese/dictionary?page=cc-cedict  https://creativecommons.org/licenses/by-sa/4.0/
+Changes: converted to JSON, pinyin written with tone marks, entries reordered, word counts added.
+The files dict-0 to dict-7 are shared under the same licence.
+
+jieba (word counts in dict-*) - MIT License, (c) 2013 Sun Junyi
+PP-OCRv6 (ocr-find.onnx, ocr-read-1 to 4.onnx, ocr-chars.json) - Apache License 2.0, (c) Baidu and the PaddlePaddle Authors
+https://github.com/PaddlePaddle/PaddleOCR  Converted to ONNX by RapidOCR, Apache License 2.0
+ONNX Runtime Web - MIT License, (c) Microsoft Corporation
+pdf.js - Apache License 2.0
+https://www.apache.org/licenses/LICENSE-2.0
+JSZip - MIT License, (c) Stuart Knightley and contributors
+pdf-lib - MIT License, (c) Andrew Dillon
+
+Xiao Ya voice (voice-1 to 4.onnx) - from the Piper voices, https://huggingface.co/rhasspy/piper-voices (zh_CN, xiao_ya, medium)
+Trained on the BZNSYP recordings by Data Baker, which are for NON-COMMERCIAL USE ONLY:
+https://www.data-baker.com/data/index/TNtts/
+Changes: weights stored as 8-bit numbers; sound lengths added as an output.
