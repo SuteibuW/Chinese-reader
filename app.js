@@ -378,8 +378,15 @@ function openStudy(id) {
 function closeStudy() { Speech.stop(); deck = null; $('study').hidden = true; if (bk) { $('read').hidden = false; drawStudyBtn(); if (inPage()) show(cur, true) } else { $('home').hidden = false; drawBooks() } }
 // A session is every card that is due now. It is complete when each of them has been passed.
 function newRound() { const now = Date.now(); deck.items = deckOf(deck.book).flatMap(c => SIDES[faceOf(deck.book)].filter(k => c[k].due <= now).map(k => ({ id: c.id, k, n: 'ryg'.indexOf(k.at(-1)) + Math.random() }))).sort((a, b) => a.n - b.n); nextCard() }
+// Continuing instead of resting: the next cards, soonest due first, are brought forward, up to 30 at a time.
+// Those already gone through early on this visit come last, so pressing Continue again brings different cards.
+const EARLY = 30, keyOf = x => x.id + '|' + x.k;
+function moreRound() { const D = deck; D.seen ||= new Map(); D.items = deckOf(D.book).flatMap(c => SIDES[faceOf(D.book)].map(k => ({ id: c.id, k, early: true, due: c[k].due }))).sort((a, b) => (D.seen.get(keyOf(a)) || 0) - (D.seen.get(keyOf(b)) || 0) || a.due - b.due).slice(0, EARLY); nextCard() }
+// Same-day steps may be taken as fast as you like. Once a card waits a day or longer, passing it well before its day is practice only:
+// it keeps its place and its date, because the long gap is what tests the memory. “Again” always starts it over.
+const practice = c => c.i > 5 && c.due - Date.now() > PASS[Math.min(c.i, PASS.length) - 1] * .2;
 function nextCard() {
-  const D = deck; D.items = D.items.filter(x => cards.has(x.id)); D.flip = false; D.cur = null; const now = Date.now(), left = D.items.filter(x => !x.done), ok = left.filter(x => cards.get(x.id)[x.k].due <= now), first = ok.filter(x => x.again).concat(ok.filter(x => !x.again));
+  const D = deck; D.items = D.items.filter(x => cards.has(x.id)); D.flip = false; D.cur = null; const now = Date.now(), left = D.items.filter(x => !x.done), ok = left.filter(x => x.early || cards.get(x.id)[x.k].due <= now), first = ok.filter(x => x.again).concat(ok.filter(x => !x.again));
   if (first.length) { D.cur = first.find(x => x.id !== D.last) || first[0]; D.at = 'card' } else D.at = left.length ? 'wait' : 'done'; drawStudy();
 }
 // which side is on the front, for the whole deck: 'c'hinese or 'e'nglish. Switching sets one session aside and picks up the other.
@@ -399,24 +406,24 @@ function drawStudy() {
     if (!D.flip) { const b = el('button', { className: 'face', onclick: flip }, E ? el('span', { className: 'mean' }, ...english(c)) : el('span', { className: 'ch', lang: 'zh-CN', textContent: c.t }), el('small', { textContent: 'Tap to see the answer' })); f.append(b); box.replaceChildren(f); b.focus({ preventScroll: true }); return }
     const sayIt = (slow, k) => async () => { const e = await Speech.say(c.t, slow, k, c.ruby); if (e) note(e) }, b1 = el('button', { className: 'hear', ariaLabel: 'Listen', ariaPressed: false, innerHTML: SPK, onclick: sayIt(false, 'fc') }), b2 = el('button', { className: 'hear', ariaPressed: false, textContent: 'Slowly', onclick: sayIt(true, 'fs') }), listen = el('div', { className: 'lis' }, b1, b2); b1.dataset.k = 'fc'; b2.dataset.k = 'fs';
     f.append(el('div', { className: 'face' }, el('div', { className: 'ch', lang: E ? 'zh-TW' : 'zh-CN' }, ...rubyNodes(E ? recast(c.ruby, c.tr || c.t) : c.ruby)), listen, E ? el('i', { className: 'end' }) : el('div', { className: 'mean' }, ...meaning(c))),
-      el('div', { className: 'ans' }, el('button', { id: 'stNo', className: 'no', onclick: () => answer(false) }, 'Again', el('small', { textContent: span(AGAIN) })), el('button', { id: 'stYes', className: 'yes', onclick: () => answer(true) }, 'Passed', el('small', { textContent: span(PASS[Math.min(now.i, PASS.length - 1)]) }))));
+      el('div', { className: 'ans' }, el('button', { id: 'stNo', className: 'no', onclick: () => answer(false) }, 'Again', el('small', { textContent: span(AGAIN) })), el('button', { id: 'stYes', className: 'yes', onclick: () => answer(true) }, 'Passed', el('small', { textContent: practice(now) ? `practice, still due in ${until(now.due - Date.now())}` : span(PASS[Math.min(now.i, PASS.length - 1)]) }))));
     box.replaceChildren(f); return;
   }
   const all = deckOf(D.book), msg = (h, p, ...b) => box.replaceChildren(el('div', { className: 'smsg' }, el('h2', { textContent: h }), el('p', { textContent: p }), ...b));
-  if (!all.length) return msg('No flash cards here yet', 'Look up a word, phrase or sentence in this text, then press “Make flash card” in the definition box. Each one gives you three cards, red, yellow and green, for each side you study.');
-  if (D.at === 'wait') { const w = D.items.filter(x => !x.done); return msg('A short pause', `${many(w.length, 'card')} you marked “Again” ${w.length === 1 ? 'comes' : 'come'} back 2 minutes after you saw ${w.length === 1 ? 'it' : 'them'}. The next one appears by itself.`, el('p', { className: 'clock' })), tick() }
-  const due = dueOf(D.book); msg(n ? 'Session complete' : due ? 'Cards are ready' : 'Nothing is due yet', n ? `You passed ${n === 1 ? 'the card' : `all ${n} cards`}.` : due ? '' : 'Every card with this side on the front is waiting for its next review.', el('p', { className: 'clock' }), el('button', { className: 'go', id: 'stMore', onclick: newRound })); tick();
+  if (!all.length) return msg('No flash cards here yet', 'Look up a word, phrase or sentence in this text, then press "Make flash card" in the definition box. Each one gives you three cards, red, yellow and green, for each side you study.');
+  if (D.at === 'wait') { const w = D.items.filter(x => !x.done); return msg(`You're all caught up for now`, `Only ${many(w.length, 'card')} you marked "Again" ${w.length === 1 ? 'is' : 'are'} left. ${w.length === 1 ? 'It comes' : 'They come'} back when the clock reaches zero. Would you like to rest, or continue now?`, el('p', { className: 'clock' }), el('div', { className: 'two' }, el('button', { id: 'stRest', textContent: 'Rest', onclick: closeStudy }), el('button', { className: 'go', id: 'stNow', textContent: 'Continue now', onclick: () => { for (const x of w) x.early = true; nextCard() } }))), tick() }
+  const due = dueOf(D.book); msg(`You're all caught up!`, `${n ? `You passed ${n === 1 ? 'the card' : `all ${n} cards`}. ` : ''}Would you like to rest, or continue studying?`, el('p', { className: 'clock' }), el('div', { className: 'two' }, el('button', { id: 'stRest', textContent: 'Rest', onclick: closeStudy }), el('button', { className: 'go', id: 'stMore', onclick: () => dueOf(deck.book) ? newRound() : moreRound() })), el('p', { className: 'soft', id: 'stWhy', textContent: 'Continuing brings your next cards forward. A card that is waiting a day or longer is then for practice: "Passed" keeps its date, and "Again" starts it over.' })); tick();
 }
 function flip() { if (deck?.at !== 'card' || deck.flip) return; deck.flip = true; drawStudy(); $('stBox').scrollTop = 0 }
 function answer(pass) {
-  const { cur: x } = deck, c = cards.get(x.id); if (!deck.flip || !c) return; Speech.stop(); const v = after(c[x.k], pass), up = Date.now(); if (pass) x.done = true; else x.again = true; deck.last = x.id; deck.flip = false; deck.at = 'moving';
-  change(x.id, { ...c, [x.k]: v, up }, () => Store.patchCard(x.id, { [x.k]: v, up })); nextCard();
+  const { cur: x } = deck, c = cards.get(x.id); if (!deck.flip || !c) return; Speech.stop(); const keep = pass && practice(c[x.k]), v = after(c[x.k], pass), up = Date.now(); if (x.early) (deck.seen ||= new Map()).set(keyOf(x), (deck.seen.get(keyOf(x)) || 0) + 1); if (pass) x.done = true; else { x.again = true; x.early = false } deck.last = x.id; deck.flip = false; deck.at = 'moving';
+  if (!keep) change(x.id, { ...c, [x.k]: v, up }, () => Store.patchCard(x.id, { [x.k]: v, up })); nextCard();
 }
 // clocks: the pause before an “Again” card, and the next review once a session is over
 function tick() {
   if (!deck || deck.at === 'card') return; const el1 = $('stBox').querySelector('.clock'); if (!el1) return; const now = Date.now(); drawFace();
   if (deck.at === 'wait') { const t = Math.min(...deck.items.filter(x => !x.done).map(x => cards.get(x.id)?.[x.k].due ?? now)); if (t <= now) return nextCard(); el1.textContent = until(t - now); return }
-  const n = dueOf(deck.book), t = Math.min(...deckOf(deck.book).flatMap(c => SIDES[faceOf(deck.book)].map(k => c[k].due))); el1.textContent = n ? '' : until(t - now); el1.className = 'clock' + (n ? '' : ' nx'); const b = $('stMore'); b.hidden = !n; b.textContent = `Study ${many(n, 'card')} now`;
+  const n = dueOf(deck.book), t = Math.min(...deckOf(deck.book).flatMap(c => SIDES[faceOf(deck.book)].map(k => c[k].due))); el1.textContent = n ? '' : until(t - now); el1.className = 'clock' + (n ? '' : ' nx'); $('stMore').textContent = n ? `Study ${many(n, 'card')} now` : 'Continue studying'; $('stWhy').hidden = !!n;
 }
 setInterval(tick, 1000); setInterval(() => { drawStudyBtn(); if (!bk && !deck && ready && cards.size && !$('home').hidden && !document.querySelector('dialog[open]')) for (const b of document.querySelectorAll('[data-deck]')) b.textContent = deckLabel(b.dataset.deck) }, 15000);
 $('stBtn').onclick = () => openStudy(bk.id); $('stBack').onclick = closeStudy;

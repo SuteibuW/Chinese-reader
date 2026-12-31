@@ -102,7 +102,7 @@ const Speech = (() => {
     if (now === key) { stop(); return '' } stop(); const me = run; set(key);
     if (pick === 'xy' && !trouble) {
       open(); try { if (!ctx) throw new Error('sound'); await natural(text, slow, ruby, me); if (me === run) set(null); return '' }
-      catch (e) { if (me !== run) return ''; hush(); if (e.message === 'nothing') { set(null); return 'There is no Chinese here to read aloud.' } if (e.message === 'sound') { set(null); return 'The sound did not start. Tap Listen once more.' } trouble = e.message; setTimeout(() => trouble = '', 60000); console.warn('voice', e.message); const x = await device(text, slow, me); return x ? (x === HELP ? 'The natural voice could not load. Check your connection and try again in a minute.' : x) : (me === run ? 'The natural voice could not load just now, so that was your device’s own voice. Check your connection and try again in a minute.' : '') }
+      catch (e) { if (me !== run) return ''; hush(); if (e.message === 'nothing') { set(null); return 'There is no Chinese here to read aloud.' } if (e.message === 'sound') { set(null); return 'The sound did not start. Tap Listen once more.' } trouble = e.message; setTimeout(() => trouble = '', 60000); console.warn('voice', e.message); const x = await device(text, slow, me); return x ? (x === HELP ? 'The natural voice could not load. Check your connection and try again in a minute.' : x) : (me === run ? 'The natural voice could not load just now, so that was the voice built into your device. Check your connection and try again in a minute.' : '') }
     }
     const x = await device(text, slow, me); return x === HELP && pick === 'xy' ? 'The natural voice could not load. Check your connection and try again in a minute.' : x;
   }
